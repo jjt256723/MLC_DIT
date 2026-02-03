@@ -1,0 +1,103 @@
+debug:
+  check_latent_stats: true
+  save_intermediate_samples: false
+inference:
+  guidance_scale: 1.0
+  latent_decode_scale: 1.0
+  num_inference_steps: 50
+  output_clamp: true
+  output_clamp_range:
+  - 0.0
+  - 1.0
+logging:
+  log_every_n_steps: 50
+  log_images_every_n_epochs: 5
+  tensorboard: true
+  wandb: false
+model:
+  dc_ae:
+    downsample_factor: 32
+    embed_dim: 32
+    type: DeepCompressionAE
+  dit:
+    depth: 24
+    hidden_size: 1024
+    num_heads: 16
+    patch_size: 2
+  image_size:
+  - 1152
+  - 768
+  in_channels: 64
+  latent_size:
+  - 36
+  - 24
+  resampler:
+    depth: 4
+    dim: 768
+    heads: 12
+    num_queries: 64
+    output_dim: 1024
+  vae_scale_factor: 1.0
+paths:
+  data_root: /disk/disk1/jjt/MLC/fashion
+  dc_ae_checkpoint: null
+  dcae_latents_root: /disk/disk1/jjt/MLC_DIT/data/dcae_latents
+  dit_checkpoint: null
+  pretrained_dinov2: /disk/disk1/jjt/MLC/pretrained_models/dinov2_vitb14_pretrain.pth
+  pretrained_faceid: /disk/disk1/jjt/MLC_New_Arch/pretrained_models/faceid_resnet.pth
+  pretrained_pose_guider: /disk/disk1/jjt/MLC/pretrained_models/control_v11p_sd15_seg/diffusion_pytorch_model.bin
+project:
+  name: MLC_New_Arch
+  output_dir: outputs
+  run_name: dc_ae_dit_latents_v2_color_fix
+train:
+  background_loss_weight: 0.1
+  batch_size: 8
+  clip_latents: true
+  color_loss_weight: 0.1
+  data_augmentation:
+    brightness_range:
+    - 0.98
+    - 1.02
+    contrast_range:
+    - 0.98
+    - 1.02
+    enabled: false
+    hue_shift: 0.01
+    saturation_range:
+    - 0.98
+    - 1.02
+  ema_decay: 0.9999
+  epochs: 200
+  gradient_accumulation_steps: 2
+  latent_clip_value: 8.0
+  lr: 0.00015
+  lr_scheduler:
+    min_lr: 1.0e-06
+    type: cosine
+    warmup_steps: 2000
+  max_grad_norm: 0.5
+  min_snr_gamma: 3.0
+  mixed_precision: fp16
+  noise_offset: 0.15
+  num_workers: 8
+  optimizer:
+    betas:
+    - 0.9
+    - 0.999
+    eps: 1.0e-08
+    type: AdamW
+    weight_decay: 0.01
+  prediction_type: flow_matching
+  save_every_n_epochs: 1
+  save_latest_every_n_steps: 1000
+  use_color_loss: true
+  use_ema: false
+  use_masked_loss: true
+  use_min_snr_weighting: true
+  validate_every_n_epochs: 5
+validation:
+  compute_metrics: false
+  enabled: true
+  num_samples: 4
+  save_grid: true

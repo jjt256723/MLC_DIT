@@ -1,0 +1,62 @@
+project:
+    name: "MLC_New_Arch"
+    run_name: "dc_ae_dit_latents_v1"
+    output_dir: "outputs"
+
+paths:
+    # Dataset roots
+    data_root: "/disk/disk1/jjt/MLC/fashion" # 原始数据集根目录（包含 train.csv, test.csv 等）
+    dcae_latents_root: "/disk/disk1/jjt/MLC_DIT/data/dcae_latents" # 预处理的 DC-AE latents 目录
+
+    # Pretrained Model Paths
+    pretrained_pose_guider: "/disk/disk1/jjt/MLC/pretrained_models/control_v11p_sd15_seg/diffusion_pytorch_model.bin"
+    pretrained_dinov2: "/disk/disk1/jjt/MLC/pretrained_models/dinov2_vitb14_pretrain.pth"
+    pretrained_faceid: "/disk/disk1/jjt/MLC_New_Arch/pretrained_models/faceid_resnet.pth"
+
+    # DC-AE 和 DiT checkpoints（不需要 VAE 了，因为直接用 latents）
+    dc_ae_checkpoint: null # 不需要加载 DC-AE，因为已经预处理
+    dit_checkpoint: null
+
+model:
+    image_size: [1152, 768] # [W, H]
+    latent_size: [36, 24] # [1152/32, 768/32] = [36, 24]
+    in_channels: 64 # 32 (Latents) + 32 (Pose Hard Constraint)
+    vae_scale_factor: 0.326823 # DC-AE latents 的缩放因子
+
+    # DC-AE 配置（仅用于推理时解码）
+    dc_ae:
+        type: "DeepCompressionAE"
+        embed_dim: 32
+        downsample_factor: 32
+
+    # Resampler 配置
+    resampler:
+        dim: 768
+        depth: 4
+        heads: 12
+        num_queries: 64
+        output_dim: 1024
+
+    # DiT 配置
+    dit:
+        hidden_size: 1024 # DiT-L/2
+        depth: 24
+        num_heads: 16
+        patch_size: 2
+
+train:
+    batch_size: 6
+    num_workers: 8 # 增加数据加载线程
+    lr: 2.0e-4
+    epochs: 200
+    mixed_precision: "fp16"
+    gradient_accumulation_steps: 1
+    prediction_type: "flow_matching" # Direct vector field regression
+
+    # 保存和验证配置
+    save_every_n_epochs: 5
+    validate_every_n_epochs: 5
+
+inference:
+    num_inference_steps: 50 # DDPM 采样步数
+    guidance_scale: 7.5 # CFG scale (如果使用)

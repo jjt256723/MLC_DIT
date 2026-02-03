@@ -1,0 +1,53 @@
+project:
+    name: "MLC_New_Arch"
+    run_name: "dc_ae_dit_v1"
+    output_dir: "outputs"
+
+paths:
+    # Dataset roots
+    data_root: "/disk/disk1/jjt/MLC/fashion"
+    dcae_latents_root: "/disk/disk1/jjt/data/dcae_latents"
+
+    # Pretrained Model Paths (Absolute or Relative)
+    pretrained_vae: "/disk/disk1/jjt/MLC/pretrained_models/sd-vae-ft-mse"
+    pretrained_pose_guider: "/disk/disk1/jjt/MLC/pretrained_models/control_v11p_sd15_seg/diffusion_pytorch_model.bin"
+    pretrained_dinov2: "/disk/disk1/jjt/MLC/pretrained_models/dinov2_vitb14_pretrain.pth"
+    pretrained_faceid: "/disk/disk1/jjt/MLC_New_Arch/pretrained_models/faceid_resnet.pth" # Path to face recognition weights
+    pretrained_unet: "/disk/disk1/jjt/MLC/pretrained_models/unet" # For reference or initialization if needed
+
+    # New Model Weights (to be saved/loaded)
+    dc_ae_checkpoint: "checkpoints/dc_ae.pth"
+    dit_checkpoint: "checkpoints/dit.pth"
+
+model:
+    image_size: 512
+    latent_size: 16 # 512 / 32 = 16
+    in_channels: 32 # High channel count for DC-AE feature preservation
+    vae_scale_factor: 0.41407
+
+    dc_ae:
+        type: "DeepCompressionAE" # Placeholder type
+        embed_dim: 32 # Matches in_channels
+        downsample_factor: 32
+
+    resampler:
+        dim: 768
+        depth: 4
+        heads: 12
+        num_queries: 64
+        output_dim: 1024 # Matched to DiT-L hidden size
+
+    dit:
+        hidden_size: 1024 # DiT-L/2 size (Optimized)
+        depth: 24 # Reduced from 28
+        num_heads: 16
+        patch_size: 2
+
+train:
+    batch_size: 8 # Conservative start
+    num_workers: 4
+    lr: 1.0e-4
+    epochs: 100
+    mixed_precision: "fp16"
+    gradient_accumulation_steps: 1
+    prediction_type: "v_prediction" # Options: epsilon, v_prediction

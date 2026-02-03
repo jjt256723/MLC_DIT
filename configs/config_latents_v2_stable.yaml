@@ -1,0 +1,205 @@
+project:
+    name: "MLC_New_Arch"
+    run_name: "dc_ae_dit_latents_v2_stable"
+    output_dir: "outputs"
+
+paths:
+    # Dataset roots
+    data_root: "/disk/disk1/jjt/MLC/fashion"
+    dcae_latents_root: "/disk/disk1/jjt/MLC_DIT/data/dcae_latents"
+
+    # Pretrained Model Paths
+    pretrained_pose_guider: "/disk/disk1/jjt/MLC/pretrained_models/control_v11p_sd15_seg/diffusion_pytorch_model.bin"
+    pretrained_dinov2: "/disk/disk1/jjt/MLC/pretrained_models/dinov2_vitb14_pretrain.pth"
+    pretrained_faceid: "/disk/disk1/jjt/MLC_New_Arch/pretrained_models/faceid_resnet.pth"
+
+    # DC-AE checkpoint (for validation/inference)
+    dc_ae_checkpoint: null
+    dit_checkpoint: null
+
+model:
+    image_size: [1152, 768] # [W, H]
+    latent_size: [36, 24] # [1152/32, 768/32]
+    in_channels: 64 # 32 (Latents) + 32 (Pose Hard Constraint)
+
+    # ===== STABILITY FIX 1: Moderate VAE Scale Factor =====
+    # Changed from 1.0 to 0.5 for better stability
+    # This provides a balance between:
+    #   - Original 0.326 (too much compression, high contrast)
+    #   - 1.0 (no compression, training instability)
+    # 0.5 gives moderate normalization while keeping reasonable dynamic range
+    vae_scale_factor: 0.5
+
+    # DC-AE Config
+    dc_ae:
+        type: "DeepCompressionAE"
+        embed_dim: 32
+        downsample_factor: 32
+
+    # Resampler Config
+    resampler:
+        dim: 768
+        depth: 4
+        heads: 12
+        num_queries: 64
+        output_dim: 1024
+
+    # DiT Config
+    dit:
+        hidden_size: 1024 # DiT-L/2
+        depth: 24
+        num_heads: 16
+        patch_size: 2
+
+train:
+    batch_size: 6
+    num_workers: 8
+
+    # ===== STABILITY FIX 2: Reduced Learning Rate =====
+    # Changed from 2.0e-4 to 1.0e-4 for stable training
+    # Lower LR prevents loss spikes and gradient explosions
+    lr: 1.0e-4
+
+    epochs: 200
+    mixed_precision: "fp16"
+    gradient_accumulation_steps: 1
+    prediction_type: "flow_matching"
+
+    # ===== STABILITY FIX 3: Enhanced Noise Offset =====
+    # Increased from 0.1 to 0.15 (moderate increase)
+    # Helps with dark/light extremes without causing instability
+    noise_offset: 0.15
+
+    # ===== STABILITY FIX 4: Conservative Min-SNR Weighting =====
+    # Enabled but with higher gamma for stability
+    use_min_snr_weighting: true
+    min_snr_gamma: 10.0  # Increased from 5.0 to 10.0 for gentler weighting
+
+    # ===== STABILITY FIX 5: Latent Clipping =====
+    # More aggressive clipping to prevent extreme values
+    clip_latents: true
+    latent_clip_value: 6.0  # Reduced from 10.0 to 6.0
+
+    # ===== STABILITY FIX 6: Reduced Color Loss Weight =====
+    # Lower weight to avoid conflicting gradients
+    use_color_loss: true
+    color_loss_weight: 0.02  # Reduced from 0.05 to 0.02
+
+    # ===== Masked Loss Config =====
+    use_masked_loss: true
+    background_loss_weight: 0.1
+
+    # Optimizer Config
+    optimizer:
+        type: "AdamW"
+        betas: [0.9, 0.999]
+        weight_decay: 0.01
+        eps: 1.0e-8
+
+    # ===== STABILITY FIX 7: Learning Rate Scheduler with Warmup =====
+    lr_scheduler:
+        type: "cosine"
+        warmup_steps: 1000  # Increased from 500 to 1000
+        min_lr: 5.0e-6
+
+    # ===== STABILITY FIX 8: Gradient Clipping =====
+    # More aggressive clipping to prevent spikes
+    max_grad_norm: 0.5  # Reduced from 1.0 to 0.5
+
+    # EMA Config
+    use_ema: true
+    ema_decay: 0.9999
+
+    # Save and Validate
+    save_every_n_epochs: 5
+    validate_every_n_epochs: 5
+    save_latest_every_n_steps: 1000
+
+    # ===== STABILITY FIX 9: Disabled Data Augmentation =====
+    # Turn off augmentation initially for stable training
+    # Can enable later once training is stable
+    data_augmentation:
+        enabled: false
+        brightness_range: [0.98, 1.02]  # Very conservative if enabled
+        contrast_range: [0.98, 1.02]
+        saturation_range: [0.98, 1.02]
+        hue_shift: 0.01
+
+inference:
+    num_inference_steps: 50
+    guidance_scale: 1.0
+
+    # ===== Inference Settings =====
+    # Match training scale factor
+    latent_decode_scale: 1.0
+    output_clamp: true
+    output_clamp_range: [0.0, 1.0]
+
+# Validation Config
+validation:
+    enabled: true
+    num_samples: 4
+    save_grid: true
+    compute_metrics: false
+
+# Logging
+logging:
+    log_every_n_steps: 50
+    log_images_every_n_epochs: 5
+    tensorboard: true
+    wandb: false
+
+# Debug
+debug:
+    check_latent_stats: true
+    save_intermediate_samples: false
+
+# ================================================================================
+# STABILITY CONFIGURATION SUMMARY
+# ================================================================================
+#
+# Key Changes for Training Stability:
+#
+# 1. VAE Scale Factor: 1.0 → 0.5
+#    - Reduces latent magnitude for more stable gradients
+#    - Prevents extreme values while maintaining quality
+#
+# 2. Learning Rate: 2.0e-4 → 1.0e-4
+#    - Primary fix for loss spikes
+#    - More conservative optimization
+#
+# 3. Gradient Clipping: 1.0 → 0.5
+#    - Prevents gradient explosions
+#    - More aggressive clipping for stability
+#
+# 4. Latent Clipping: 10.0 → 6.0
+#    - Tighter bounds on latent values
+#    - Prevents extreme outliers
+#
+# 5. Color Loss Weight: 0.05 → 0.02
+#    - Reduces contribution from auxiliary loss
+#    - Focuses on main reconstruction objective
+#
+# 6. Min-SNR Gamma: 5.0 → 10.0
+#    - Gentler timestep reweighting
+#    - More stable across training
+#
+# 7. Warmup Steps: 500 → 1000
+#    - Longer warmup for gradual LR increase
+#    - Prevents early training instability
+#
+# 8. Noise Offset: 0.2 → 0.15
+#    - Moderate setting for better stability
+#    - Still helps with contrast issues
+#
+# 9. Data Augmentation: Disabled
+#    - Removes source of training variance
+#    - Can enable once baseline is stable
+#
+# Expected Results:
+# - Loss should decrease smoothly: 1.4 → 1.0 → 0.6 → 0.3
+# - Minimal loss spikes (< 10% variance)
+# - Stable gradients throughout training
+# - Good quality by epoch 50-100
+#
+# ================================================================================
